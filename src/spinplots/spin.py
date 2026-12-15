@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import copy
+
 import spinplots.plot as spinplot
-from spinplots._helpers import _warn
+from spinplots._helpers import _parse_grid, _warn
 
 
 class Spin:
@@ -56,8 +58,9 @@ class Spin:
         Generates a plot of the NMR data stored in this object.
 
         Args:
-            grid (str, optional): Grid layout in format 'rows x cols' (e.g., '2x2', '1x3').
-                    If provided, spectra will be plotted in a grid layout.
+            grid (str, optional): Not supported on a single ``Spin``; wrap
+                    it in a ``SpinCollection`` and call
+                    ``SpinCollection.plot(grid=...)`` instead.
             **kwargs: Plotting keyword arguments specific to the plot type
                     (e.g., xlim, labels, color, contour_start, etc.).
                     These are passed to the underlying plotting function.
@@ -66,38 +69,21 @@ class Spin:
             The result from the underlying plotting function.
         """
 
-        subplot_dims = None
-        if grid:
-            try:
-                rows, cols = map(int, grid.lower().split("x"))
-            except (ValueError, AttributeError, TypeError) as e:
-                raise ValueError(
-                    f"Grid format should be 'rows x cols' (e.g., '2x2', '1x3'), got {grid}"
-                ) from e
-            subplot_dims = (rows, cols)
+        if grid is not None:
+            raise ValueError(
+                "Grid layout is not supported on a single Spin object. "
+                "Use a SpinCollection and call SpinCollection.plot(grid=...) instead."
+            )
 
-        match (self.provider, self.ndim, subplot_dims):
-            case ("bruker", 1, None):
+        match (self.provider, self.ndim):
+            case ("bruker", 1):
                 return spinplot.bruker1d([self.spectrum], **kwargs)
-            case ("bruker", 2, None):
+            case ("bruker", 2):
                 return spinplot.bruker2d([self.spectrum], **kwargs)
-            case ("bruker", 1, tuple()):
-                return spinplot.bruker1d_grid(
-                    [self.spectrum], subplot_dims=subplot_dims, **kwargs
-                )
-            case ("bruker", 2, tuple()):
-                raise ValueError("Grid layout is not supported for 2D spectra.")
-            case ("dmfit", 1, None):
+            case ("dmfit", 1):
                 return spinplot.dmfit1d(self.spectrum, **kwargs)
-            case ("dmfit", 1, tuple()):
-                raise ValueError("Grid layout is not supported for 1D DMFit spectra.")
-            case ("dmfit", 2, None):
+            case ("dmfit", 2):
                 return spinplot.dmfit2d([self.spectrum], **kwargs)
-            case ("dmfit", 2, tuple()):
-                raise ValueError(
-                    "Grid layout for a single DMFit 2D spectrum is not supported. "
-                    "Use a SpinCollection with multiple spectra."
-                )
             case _:
                 raise ValueError(
                     f"Plotting not supported for provider: {self.provider} with ndim={self.ndim}"
@@ -142,8 +128,12 @@ class SpinCollection:
         self.spins = {}
         self.provider = spins[0].provider
         self.ndim = spins[0].ndim
-        self.size = 0
         self.append(spins)
+
+    @property
+    def size(self) -> int:
+        """Return the number of Spin objects in the collection."""
+        return len(self.spins)
 
     @property
     def spectrum(self) -> dict:
@@ -199,18 +189,24 @@ class SpinCollection:
         if not all(x.provider == self.provider for x in spins):
             raise ValueError("All Spin objects must have the same provider.")
 
+        # Resolve every tag first so a failure leaves the collection untouched.
+        new_spins: dict[str, Spin] = {}
         for spin in spins:
             if spin.tag:
                 tag = spin.tag
             else:
-                tag = f"Spin{self.size}"
+                idx = self.size + len(new_spins)
+                while f"Spin{idx}" in self.spins or f"Spin{idx}" in new_spins:
+                    idx += 1
+                tag = f"Spin{idx}"
                 _warn(f"No tag provided. Using default tag: {tag}")
-            if tag in self.spins:
+            if tag in self.spins or tag in new_spins:
                 raise ValueError(
                     f"Spin with tag '{tag}' already exists in the collection."
                 )
-            self.spins[tag] = spin
-            self.size += 1
+            new_spins[tag] = spin
+
+        self.spins.update(new_spins)
 
     def remove(self, tag: str):
         """
@@ -223,7 +219,6 @@ class SpinCollection:
         if tag not in self.spins:
             raise KeyError(f"Spin with tag '{tag}' not found in the collection.")
         del self.spins[tag]
-        self.size -= 1
 
     def __delitem__(self, tag: str):
         self.remove(tag)
@@ -251,11 +246,22 @@ class SpinCollection:
         return list(self.spins.values())[index]
 
     def __setitem__(self, key: str, spin: Spin):
+        if not isinstance(spin, Spin):
+            raise TypeError(
+                f"SpinCollection values must be Spin instances, got {type(spin).__name__}."
+            )
+        if spin.ndim != self.ndim:
+            raise ValueError("All Spin objects must have the same dimension.")
+        if spin.provider != self.provider:
+            raise ValueError("All Spin objects must have the same provider.")
         if key in self.spins:
             raise KeyError(f"Spin with tag '{key}' already exists.")
 
+        if spin.tag != key:
+            # Copy so a Spin shared with another collection keeps its own tag.
+            spin = copy.copy(spin)
+            spin.tag = key
         self.spins[key] = spin
-        self.size += 1
 
     def __iter__(self):
         return iter(self.spins.items())
@@ -282,15 +288,7 @@ class SpinCollection:
             The return value of the underlying plotting function.
             Pass ``return_fig=True`` to receive ``(fig, axes)``.
         """
-        subplot_dims = None
-        if grid:
-            try:
-                rows, cols = map(int, grid.lower().split("x"))
-            except (ValueError, AttributeError, TypeError) as e:
-                raise ValueError(
-                    f"Grid format should be 'rows x cols' (e.g., '2x2', '1x3'), got {grid}"
-                ) from e
-            subplot_dims = (rows, cols)
+        subplot_dims = _parse_grid(grid) if grid is not None else None
 
         spins_to_plot = self.spins
         if filter:

@@ -351,3 +351,82 @@ def test_bruker1d_grid_per_subplot_xlim(spincollection):
     x0 = axes[0].get_xlim()
     x1 = axes[1].get_xlim()
     assert x0 != x1
+
+
+def test_bare_spin_plot_grid_raises(spin_1d, spin_2d, spin_dmfit, spin_dmfit_2d):
+    """Bare Spin.plot(grid=...) must raise ValueError pointing to SpinCollection."""
+    for coll in (spin_1d, spin_2d, spin_dmfit, spin_dmfit_2d):
+        bare_spin = coll[0]
+        assert isinstance(bare_spin, Spin)
+        with pytest.raises(ValueError, match="SpinCollection"):
+            bare_spin.plot(grid="1x1")
+
+
+def test_spincollection_size_property(spin_1d, spin_1d_2):
+    """SpinCollection.size is a read-only property synced with len(spins)."""
+    coll = SpinCollection([spin_1d[0]])
+    assert coll.size == 1
+    assert len(coll) == 1
+
+    with pytest.raises(AttributeError):
+        coll.size = 99  # type: ignore[misc]
+
+    coll["extra"] = spin_1d_2[0]
+    assert coll.size == 2
+    del coll["extra"]
+    assert coll.size == 1
+
+
+def test_spincollection_setitem_validation(spin_1d, spin_1d_2, spin_2d, spin_dmfit):
+    """__setitem__ validates type, ndim, provider and duplicates, and syncs the tag."""
+    coll = SpinCollection([spin_1d[0]])
+
+    with pytest.raises(TypeError, match="Spin instances"):
+        coll["bad_type"] = "not_a_spin"  # type: ignore[assignment]
+
+    with pytest.raises(ValueError, match="same dimension"):
+        coll["bad_ndim"] = spin_2d[0]
+
+    with pytest.raises(ValueError, match="same provider"):
+        coll["bad_provider"] = spin_dmfit[0]
+
+    existing_key = next(iter(coll.spins))
+    with pytest.raises(KeyError, match="already exists"):
+        coll[existing_key] = spin_1d_2[0]
+
+    coll["alanine"] = spin_1d_2[0]
+    assert coll["alanine"].tag == "alanine"
+    assert coll.size == 2
+
+
+def test_spincollection_setitem_does_not_rename_shared_spin(spin_1d, spin_1d_2):
+    """Adding a Spin under a new key must not retag the caller's Spin object."""
+    shared = spin_1d_2[0]
+    shared.tag = "first"
+    coll_a = SpinCollection([spin_1d[0]])
+    coll_a["first"] = shared
+    coll_b = SpinCollection([spin_1d[0]])
+    coll_b["second"] = shared
+
+    assert shared.tag == "first"
+    assert coll_a["first"] is shared
+    assert coll_b["second"].tag == "second"
+
+
+def test_spincollection_append_is_atomic(spin_1d, spin_1d_2):
+    """A failing append must leave the collection unchanged."""
+    first = spin_1d[0]
+    first.tag = "a"
+    ok = spin_1d_2[0]
+    ok.tag = "b"
+    dup = Spin(spectrum_data=ok.spectrum, provider="bruker", tag="a")
+    coll = SpinCollection([first])
+
+    with pytest.raises(ValueError, match="already exists"):
+        coll.append([ok, dup])
+    assert list(coll.spins) == ["a"]
+
+    twin = Spin(spectrum_data=ok.spectrum, provider="bruker", tag="b")
+    with pytest.raises(ValueError, match="already exists"):
+        coll.append([ok, twin])
+    assert list(coll.spins) == ["a"]

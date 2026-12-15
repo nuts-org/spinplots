@@ -42,6 +42,38 @@ def _warn(message, category=UserWarning):
     warnings.warn(message, category, stacklevel=stacklevel)
 
 
+def _parse_grid(grid: str) -> tuple[int, int]:
+    """Parse a grid layout string like ``'2x2'`` into ``(rows, cols)``.
+
+    Parameters
+    ----------
+    grid : str
+        Grid layout in format ``'rows x cols'`` (e.g., ``'2x2'``, ``'1x3'``).
+
+    Returns
+    -------
+    tuple of (int, int)
+        Parsed ``(rows, cols)`` dimensions.
+
+    Raises
+    ------
+    ValueError
+        If *grid* cannot be parsed as two positive integers separated by ``'x'``.
+    """
+    try:
+        parts = grid.lower().split("x")
+        if len(parts) != 2:
+            raise ValueError
+        rows, cols = (int(p) for p in parts)
+    except (ValueError, AttributeError, TypeError) as e:
+        raise ValueError(
+            f"Grid format should be 'rows x cols' (e.g., '2x2', '1x3'), got {grid}"
+        ) from e
+    if rows <= 0 or cols <= 0:
+        raise ValueError(f"Grid dimensions must be positive integers, got {grid}")
+    return rows, cols
+
+
 def _save_figure(fig, save, filename, format, default_name):
     """Save figure with consistent settings across all plot functions.
 

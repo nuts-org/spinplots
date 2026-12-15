@@ -6,7 +6,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import pytest
 
-from spinplots._helpers import _PACKAGE_DIR, _in_package, _warn
+from spinplots._helpers import _PACKAGE_DIR, _in_package, _parse_grid, _warn
 from spinplots.io import read_nmr
 from spinplots.plot import bruker1d, bruker2d
 
@@ -107,3 +107,17 @@ def test_warn_from_code_without_a_real_filename():
 
     assert len(caught) == 1
     assert caught[0].filename == "<string>"
+
+
+@pytest.mark.parametrize(
+    ("grid", "expected"),
+    [("2x2", (2, 2)), ("1X3", (1, 3)), ("2x1", (2, 1))],
+)
+def test_parse_grid_valid(grid, expected):
+    assert _parse_grid(grid) == expected
+
+
+@pytest.mark.parametrize("grid", ["2", "2x", "axb", "1x2x3", "0x2", "-1x2", None, 3])
+def test_parse_grid_invalid(grid):
+    with pytest.raises(ValueError, match=r"rows x cols|positive"):
+        _parse_grid(grid)
