@@ -379,7 +379,11 @@ def validate_spectrum(spectrum: dict[str, Any]) -> SpectrumData:
         )
 
     ndim = spectrum["ndim"]
-    if isinstance(ndim, bool) or ndim not in (1, 2):
+    if (
+        not isinstance(ndim, int | np.integer)
+        or isinstance(ndim, bool | np.bool_)
+        or ndim not in (1, 2)
+    ):
         raise ValueError(f"Spectrum 'ndim' must be 1 or 2, got {ndim!r}.")
 
     data = spectrum["data"]
