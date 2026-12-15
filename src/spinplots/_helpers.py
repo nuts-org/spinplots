@@ -42,6 +42,23 @@ def _warn(message, category=UserWarning):
     warnings.warn(message, category, stacklevel=stacklevel)
 
 
+def _validate_kwargs(kwargs, valid_keys, func_name):
+    """Warn about unrecognized keyword arguments that will be silently ignored."""
+    unknown = set(kwargs) - set(valid_keys)
+    if unknown:
+        if valid_keys:
+            _warn(
+                f"{func_name}() got unexpected keyword argument(s): "
+                f"{', '.join(sorted(unknown))}. "
+                f"Valid options are: {', '.join(sorted(valid_keys))}.",
+            )
+        else:
+            _warn(
+                f"{func_name}() got unexpected keyword argument(s): "
+                f"{', '.join(sorted(unknown))}.",
+            )
+
+
 def _parse_grid(grid: str) -> tuple[int, int]:
     """Parse a grid layout string like ``'2x2'`` into ``(rows, cols)``.
 

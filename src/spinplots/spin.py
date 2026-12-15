@@ -4,6 +4,7 @@ import copy
 
 import spinplots.plot as spinplot
 from spinplots._helpers import _parse_grid, _warn
+from spinplots.readers import READERS
 
 
 class Spin:
@@ -38,10 +39,10 @@ class Spin:
             )
 
         provider = provider.lower()
-        if provider not in ["bruker", "dmfit"]:
+        if provider not in READERS:
+            supported = ", ".join(repr(p) for p in sorted(READERS))
             raise ValueError(
-                f"Unsupported provider: {provider}. "
-                "Only 'bruker' and 'dmfit' are supported."
+                f"Unsupported provider: {provider}. Supported providers: {supported}."
             )
 
         self.spectrum = spectrum_data
