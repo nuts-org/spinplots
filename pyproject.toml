@@ -62,7 +62,7 @@ bruker2csv = "spinplots.cli:main"
 spinplots = ["py.typed"]
 
 [tool.pyright]
-include = ["spinplots"]
+include = ["src/spinplots"]
 exclude = ["**/__pycache__"]
 
 [tool.pytest.ini_options]
