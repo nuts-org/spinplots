@@ -38,7 +38,7 @@ class Spin:
                 "Only 1D and 2D spectra are supported."
             )
 
-        provider = provider.lower()
+        provider = provider.strip().lower()
         if provider not in READERS:
             supported = ", ".join(repr(p) for p in sorted(READERS))
             raise ValueError(
@@ -77,14 +77,14 @@ class Spin:
             )
 
         match (self.provider, self.ndim):
-            case ("bruker", 1):
-                return spinplot.bruker1d([self.spectrum], **kwargs)
-            case ("bruker", 2):
-                return spinplot.bruker2d([self.spectrum], **kwargs)
             case ("dmfit", 1):
                 return spinplot.dmfit1d(self.spectrum, **kwargs)
             case ("dmfit", 2):
                 return spinplot.dmfit2d([self.spectrum], **kwargs)
+            case (_, 1):
+                return spinplot.bruker1d([self.spectrum], **kwargs)
+            case (_, 2):
+                return spinplot.bruker2d([self.spectrum], **kwargs)
             case _:
                 raise ValueError(
                     f"Plotting not supported for provider: {self.provider} with ndim={self.ndim}"
@@ -313,18 +313,6 @@ class SpinCollection:
                 kwargs["labels"] = list(spins_to_plot.keys())
 
         match (self.provider, self.ndim, subplot_dims):
-            case ("bruker", 1, None):
-                return spinplot.bruker1d(spectra, **kwargs)
-            case ("bruker", 2, None):
-                return spinplot.bruker2d(spectra, **kwargs)
-            case ("bruker", 1, tuple()):
-                return spinplot.bruker1d_grid(
-                    spectra, subplot_dims=subplot_dims, **kwargs
-                )
-            case ("bruker", 2, tuple()):
-                return spinplot.bruker2d_grid(
-                    spectra, subplot_dims=subplot_dims, **kwargs
-                )
             case ("dmfit", 1, None):
                 return spinplot.dmfit1d(spectra, **kwargs)
             case ("dmfit", 1, tuple()):
@@ -335,6 +323,18 @@ class SpinCollection:
                 return spinplot.dmfit2d(spectra, **kwargs)
             case ("dmfit", 2, tuple()):
                 return spinplot.dmfit2d_grid(
+                    spectra, subplot_dims=subplot_dims, **kwargs
+                )
+            case (_, 1, None):
+                return spinplot.bruker1d(spectra, **kwargs)
+            case (_, 2, None):
+                return spinplot.bruker2d(spectra, **kwargs)
+            case (_, 1, tuple()):
+                return spinplot.bruker1d_grid(
+                    spectra, subplot_dims=subplot_dims, **kwargs
+                )
+            case (_, 2, tuple()):
+                return spinplot.bruker2d_grid(
                     spectra, subplot_dims=subplot_dims, **kwargs
                 )
             case _:

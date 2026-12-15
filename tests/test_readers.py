@@ -488,10 +488,36 @@ def test_validate_accepts_numpy_scalars():
     )
 
 
-@pytest.mark.parametrize("bad", [True, np.bool_(True), "400", -1.0])
+@pytest.mark.parametrize(
+    "bad", [True, np.bool_(True), "400", -1.0, float("inf"), np.inf, float("nan")]
+)
 def test_validate_rejects_non_numeric_frequency(bad):
     with pytest.raises(ValueError, match="frequency_mhz"):
         validate_spectrum(_minimal_1d(frequency_mhz=bad))
+
+
+@pytest.mark.parametrize("bad", [float("inf"), np.inf, float("nan"), -5.0])
+def test_validate_rejects_invalid_spinrate(bad):
+    with pytest.raises(ValueError, match="spinrate_hz"):
+        validate_spectrum(_minimal_1d(spinrate_hz=bad))
+
+
+def test_spin_strips_provider_whitespace():
+    s = Spin(_minimal_1d(), provider=" bruker ")
+    assert s.provider == "bruker"
+
+
+def test_custom_registered_provider_can_plot(monkeypatch):
+    mpl.use("Agg")
+    monkeypatch.setitem(READERS, "custom_plot_test", lambda _p, **_kw: _minimal_1d())
+    coll = read_nmr("dummy", provider="custom_plot_test", tags="demo")
+    fig, ax = coll.plot(return_fig=True)
+    assert fig is not None
+    assert ax is not None
+    fig2, ax2 = coll[0].plot(return_fig=True)
+    assert fig2 is not None
+    assert ax2 is not None
+    plt.close("all")
 
 
 def test_dmfit_1d_nuclei_must_be_str():

@@ -8,14 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 - `bruker2csv` supports `--help` and prints where the file was written.
+- `spinplots.readers` package with a `READERS` registry, `register_reader()` for custom providers, `detect_provider()`, `SpectrumData` schema, `validate_spectrum()`, and `normalize_nucleus()` (#39)
+- `read_nmr(..., provider="auto")` for automatic provider detection from file/directory paths (#39)
+- Optional vendor-neutral metadata fields on `SpectrumData` (`frequency_mhz`, `spinrate_hz`, `experiment_type`, `processing_steps`, `fit`) to support processing and fitting workflows (#39)
 
 ### Changed
 - Warnings now point at the line of your own code that triggers them, instead of pointing at spinplots' internal files like before
 - Argument errors of `bruker2csv` now come from `argparse`.
+- `read_nmr()` dispatches through the reader registry and warns on unrecognized provider keyword arguments (#39)
+- Bruker 2D projections are now computed directly with `np.max()` as 1D NumPy arrays similar to DMFit 2D. Plotting functions still accept legacy `DataFrame` projections (#39)
+- `Spin.plot(grid=...)` now raises a `ValueError` pointing to `SpinCollection`; `SpinCollection.size` is now a property, `__setitem__` validates type, dimension and provider, and `append` leaves the collection unchanged if any tag is a duplicate
+- Bruker 2D spectra now include a `norm_max` array (previously only 1D)
+- `nuclei` for 1D DMFit spectra must be a string; passing a list raises `TypeError` (#39)
 
 ### Fixed
 - `bruker2csv` wrote 2D data with an extra unnamed index column, so `calculate_projections` could not read the file back. Now start with the F1/F2 axis columns
 - `cmap` warning in `bruker2d` ran two words together ("cmapwhen") and referred to a `colors` argument that was renamed `color`
+- 2D DMFit files missing a `##DATA##` marker now raise a clear `ValueError` instead of misparsing (#39)
 
 ## [0.2.2]
 

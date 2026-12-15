@@ -323,9 +323,11 @@ def normalize_nucleus(label: str) -> str:
 
 
 def _is_real_number(value: Any) -> bool:
-    """Return True for real numbers, including numpy scalars, but not bools."""
-    return isinstance(value, Real | np.integer | np.floating) and not isinstance(
-        value, bool | np.bool_
+    """Return True for finite real numbers, including numpy scalars, but not bools."""
+    return (
+        isinstance(value, Real | np.integer | np.floating)
+        and not isinstance(value, bool | np.bool_)
+        and bool(np.isfinite(value))
     )
 
 
