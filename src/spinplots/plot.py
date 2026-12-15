@@ -517,7 +517,7 @@ def bruker2d_grid(
             and "f2" in spectrum["projections"]
             and "f1" in spectrum["projections"]
         ):
-            if xlim is None and ylim is None:
+            if effective_xlim is None and effective_ylim is None:
                 proj_x = spectrum["projections"]["f2"]
                 proj_y = spectrum["projections"]["f1"]
             else:
