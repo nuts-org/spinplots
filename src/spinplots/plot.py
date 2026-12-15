@@ -15,19 +15,20 @@ from spinplots._helpers import (
     _parse_nucleus,
     _resolve_per_subplot,
     _save_figure,
-    _validate_kwargs,
     _warn,
 )
 from spinplots.utils import calculate_projections
 
 
-def _extract_projection(proj: np.ndarray | pd.DataFrame, col_name: str) -> np.ndarray:
-    """Return a 1D numpy projection array from an ndarray or legacy DataFrame."""
-    if isinstance(proj, pd.DataFrame):
-        if col_name in proj.columns:
-            return proj[col_name].to_numpy()
-        return proj.iloc[:, -1].to_numpy()
-    return np.asarray(proj)
+def _validate_kwargs(kwargs, defaults, func_name):
+    """Warn about unrecognized keyword arguments that will be silently ignored."""
+    unknown = set(kwargs) - set(defaults)
+    if unknown:
+        _warn(
+            f"{func_name}() got unexpected keyword argument(s): "
+            f"{', '.join(sorted(unknown))}. "
+            f"Valid options are: {', '.join(sorted(defaults))}.",
+        )
 
 
 # Default values
@@ -178,12 +179,8 @@ def bruker2d(
             and "f1" in spectrum["projections"]
         ):
             if xlim is None and ylim is None:
-                proj_x = _extract_projection(
-                    spectrum["projections"]["f2"], "F2 projection"
-                )
-                proj_y = _extract_projection(
-                    spectrum["projections"]["f1"], "F1 projection"
-                )
+                proj_x = spectrum["projections"]["f2"]
+                proj_y = spectrum["projections"]["f1"]
             else:
                 zoomed_data = data[y_indices, x_indices]
                 proj_x = np.amax(zoomed_data, axis=0)
@@ -521,12 +518,8 @@ def bruker2d_grid(
             and "f1" in spectrum["projections"]
         ):
             if effective_xlim is None and effective_ylim is None:
-                proj_x = _extract_projection(
-                    spectrum["projections"]["f2"], "F2 projection"
-                )
-                proj_y = _extract_projection(
-                    spectrum["projections"]["f1"], "F1 projection"
-                )
+                proj_x = spectrum["projections"]["f2"]
+                proj_y = spectrum["projections"]["f1"]
             else:
                 zoomed_data = data[y_indices, x_indices]
                 proj_x = np.amax(zoomed_data, axis=0)
@@ -1585,12 +1578,8 @@ def dmfit2d(
         y_axis_f1 = spectrum_dict["ppm_scale"][0]
         x_axis_f2 = spectrum_dict["ppm_scale"][1]
 
-        proj_f1_data = _extract_projection(
-            spectrum_dict["projections"]["f1"], "F1 projection"
-        )
-        proj_f2_data = _extract_projection(
-            spectrum_dict["projections"]["f2"], "F2 projection"
-        )
+        proj_f1_data = spectrum_dict["projections"]["f1"]
+        proj_f2_data = spectrum_dict["projections"]["f2"]
 
         current_contour_color = contour_colors_list[i]
         current_proj_color = projection_colors_list[i]
@@ -2070,12 +2059,8 @@ def dmfit2d_grid(
         exp_data = exp_dict["data"]
         y_axis = exp_dict["ppm_scale"][0]
         x_axis = exp_dict["ppm_scale"][1]
-        proj_f1_exp = _extract_projection(
-            exp_dict["projections"]["f1"], "F1 projection"
-        )
-        proj_f2_exp = _extract_projection(
-            exp_dict["projections"]["f2"], "F2 projection"
-        )
+        proj_f1_exp = exp_dict["projections"]["f1"]
+        proj_f2_exp = exp_dict["projections"]["f2"]
 
         ax_main.contour(
             x_axis,
@@ -2090,12 +2075,8 @@ def dmfit2d_grid(
 
         # Model
         model_data = model_dict["data"]
-        proj_f1_model = _extract_projection(
-            model_dict["projections"]["f1"], "F1 projection"
-        )
-        proj_f2_model = _extract_projection(
-            model_dict["projections"]["f2"], "F2 projection"
-        )
+        proj_f1_model = model_dict["projections"]["f1"]
+        proj_f2_model = model_dict["projections"]["f2"]
 
         ax_main.contour(
             x_axis,
